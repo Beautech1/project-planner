@@ -68,10 +68,30 @@
             border-bottom: 2px solid var(--cne-red);
             padding: 12px 25px;
             display: flex;
-            justify-content: space-between;
+            justify-content: center;
             align-items: center;
             gap: 20px;
             z-index: 1000;
+        }
+
+        .top-nav-inner {
+            max-width: 1400px;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .top-nav-actions {
+            display: flex;
+            gap: 12px;
+            align-items: center;
+            justify-content: flex-start;
+            flex-wrap: wrap;
+            min-width: 0;
+            flex: 1 1 auto;
         }
 
         .brand-wrap {
@@ -169,7 +189,7 @@
 
         .project-tools-grid {
             display: grid;
-            grid-template-columns: auto minmax(180px, 220px) minmax(180px, 220px) minmax(220px, 280px) minmax(260px, 1fr) auto;
+            grid-template-columns: minmax(180px, 220px) minmax(180px, 220px) minmax(220px, 280px) minmax(260px, 1fr) auto;
             gap: 12px;
             align-items: end;
         }
@@ -1780,17 +1800,34 @@
                 page-break-inside: avoid;
             }
         }
+        @media (max-width: 1250px) {
+            .top-nav-inner {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+
+        @media (max-width: 900px) {
+            .top-nav {
+                padding: 12px 16px;
+            }
+
+            .top-nav-inner,
+            .top-nav-actions {
+                align-items: flex-start;
+            }
+        }
     </style>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 </head>
-<button id="floatingSaveBtn" type="button" onclick="syncData()">💾 Save</button>
 <body>
 
 <div id="saveAlert" class="no-print">⚠️ UNSAVED CHANGES: Cached in browser memory. Please sync to your saved project file.</div>
 
 <div class="top-nav no-print">
+    <div class="top-nav-inner">
     <div class="brand-wrap">
         <img id="appLogo" class="brand-logo" src="standard%20logo.png" alt="Project Logo" onclick="resetView()" style="cursor:pointer;" onerror="handleLogoError('appLogo', 'appLogoFallback')">
         <div id="appLogoFallback" class="brand-logo-fallback" style="display:none;">PM</div>
@@ -1800,17 +1837,23 @@
         </div>
     </div>
 
-    <div style="display:flex; gap:12px; align-items:center;">
+    <div class="top-nav-actions">
         <div style="font-size:10px; color:#666; text-align:right;">Last Sync: <br><span id="lastSavedTime">Never</span></div>
-        <input type="text" id="masterSearch" placeholder="🔍 Search..." style="width:150px;" onkeyup="render()">
+        <input type="text" id="masterSearch" placeholder="🔍 Search keywords..." style="width:200px;" onkeyup="render()">
+        <span id="searchResultInfo" style="font-size:10px; color:#64748b; font-weight:800; min-width:150px; display:inline-flex; align-items:center;"></span>
+        <span id="backendStatus" style="font-size:10px; font-weight:800; border:1px solid #cbd5e1; border-radius:999px; padding:6px 10px; background:#eef2ff; color:#4338ca;">Backend: Browser / JSON</span>
         <button class="btn btn-excel" onclick="importFromExcel()">📥 Import Excel</button>
         <button class="btn btn-excel" onclick="exportToExcel()">📊 Export Excel</button>
+        <button class="btn btn-outline" type="button" onclick="backupSupabaseNow()">🛟 Backup Supabase</button>
+        <button class="btn btn-outline" type="button" onclick="openSupabaseVersionHistory()">🕘 Version History</button>
         <button class="btn btn-outline" type="button" onclick="openLogsPanel()">📋 View Logs</button>
         <button class="btn btn-outline" id="printReportBtn" type="button" onclick="prepareAndPrint(event)">🖨️ Print Report</button>
         <button class="btn btn-outline" type="button" onclick="duplicatePlannerFile()">🗂️ Duplicate File</button>
-        <button class="btn btn-outline" type="button" onclick="openBackendSettings()">⚙️ Backend Settings</button>
+        <button class="btn btn-outline" type="button" onclick="openJsonFile()">📂 Open JSON File</button>
+        <button class="btn btn-outline" type="button" onclick="connectSupabase()">☁️ Connect Supabase</button>
         <button class="btn btn-save" id="saveBtn" onclick="syncData()">💾 Sync & Save</button>
     </div>
+</div>
 </div>
 
 <div id="logsModal" class="log-modal no-print" aria-hidden="true">
@@ -1871,7 +1914,6 @@
         <div class="tool-section-body">
             <div class="admin-bar" style="border:none; background:transparent; padding-top:16px; padding-bottom:16px;">
                 <div class="project-tools-grid" style="width:100%;">
-                    <div class="project-open-card" style="gap:8px; flex-wrap:wrap;"><button class="btn btn-outline" style="background:#334155; color:white;" onclick="initSystem()">📂 Open File</button><button class="btn btn-outline" type="button" onclick="loadFromSupabase()">☁️ Load Backend</button><button class="btn btn-outline" type="button" onclick="duplicatePlannerFile()">🗂️ Duplicate</button></div>
                     <div class="field-stack"><label for="pName">Project Name</label><input type="text" id="pName" value=""></div>
                     <div class="field-stack"><label for="pDesc">Scope</label><input type="text" id="pDesc" value=""></div>
                     <div class="field-stack"><label for="logoUrl">Logo URL Override</label><input type="text" id="logoUrl" value="" onchange="updateBrandLogo(this.value)"></div>
@@ -2038,6 +2080,9 @@
 
                 <div class="chips-panel">
                     <div class="filter-heading">Project View</div>
+                    <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-top:8px;">
+                        <label class="app-only-pill"><input type="checkbox" id="projectSelectAllToggle" onchange="toggleAllProjectsFromCheckbox(this.checked)"> Show all projects</label>
+                    </div>
                     <div id="projectChips" class="chips-row"></div>
                 </div>
             </div>
@@ -2262,12 +2307,36 @@ create trigger trg_planner_files_updated_at
 before update on public.planner_files
 for each row execute function public.set_planner_files_updated_at();
 
-alter table public.planner_files enable row level security;
+create table if not exists public.planner_file_versions (
+  id bigserial primary key,
+  planner_key text not null,
+  payload jsonb not null default '{}'::jsonb,
+  save_source text not null default 'manual',
+  is_auto_save boolean not null default false,
+  created_at timestamptz not null default now()
+);
 
-create policy "Allow authenticated planner access"
+create index if not exists idx_planner_file_versions_planner_key_created_at
+on public.planner_file_versions (planner_key, created_at desc);
+
+alter table public.planner_files enable row level security;
+alter table public.planner_file_versions enable row level security;
+
+drop policy if exists "Allow anon planner access" on public.planner_files;
+drop policy if exists "Allow authenticated planner access" on public.planner_files;
+create policy "Allow anon planner access"
 on public.planner_files
 for all
-to authenticated
+to anon, authenticated
+using (true)
+with check (true);
+
+drop policy if exists "Allow anon planner version access" on public.planner_file_versions;
+drop policy if exists "Allow authenticated planner version access" on public.planner_file_versions;
+create policy "Allow anon planner version access"
+on public.planner_file_versions
+for all
+to anon, authenticated
 using (true)
 with check (true);`;
     }
@@ -2275,7 +2344,7 @@ with check (true);`;
     async function ensureSupabaseClient() {
         if (backendConfig.mode !== 'supabase') return null;
         if (!backendConfig.supabaseUrl || !backendConfig.supabaseAnonKey) {
-            alert('Please connect Supabase first.');
+            alert('Please click Connect Supabase first.');
             return null;
         }
         if (!window.supabase || !window.supabase.createClient) {
@@ -2304,15 +2373,30 @@ with check (true);`;
         const plannerKey = prompt('Planner key / workspace name', backendConfig.plannerKey || 'default-planner');
         if (plannerKey === null) return;
 
+        const cleanUrl = String(url || '').trim();
+        const cleanAnon = String(anon || '').trim();
+        const cleanPlannerKey = String(plannerKey || 'default-planner').trim() || 'default-planner';
+
+        if (!cleanUrl || !/^https:\/\//i.test(cleanUrl)) {
+            alert('Please enter a full Supabase Project URL that starts with https://');
+            return;
+        }
+        if (!cleanAnon) {
+            alert('Please paste your Supabase anon public key.');
+            return;
+        }
+
         backendConfig.mode = 'supabase';
-        backendConfig.supabaseUrl = url.trim();
-        backendConfig.supabaseAnonKey = anon.trim();
-        backendConfig.plannerKey = (plannerKey || 'default-planner').trim() || 'default-planner';
+        backendConfig.supabaseUrl = cleanUrl;
+        backendConfig.supabaseAnonKey = cleanAnon;
+        backendConfig.plannerKey = cleanPlannerKey;
         supabaseClient = null;
         persistBackendConfig();
+        updateBackendStatus();
 
         const sql = buildSupabaseSql();
-        console.log('Run this SQL in Supabase SQL Editor:\n' + sql);
+        console.log(`Run this SQL in Supabase SQL Editor:
+${sql}`);
         alert('Supabase details saved. Next: in your Supabase SQL Editor, create the planner_files table. The SQL script has been printed to the browser console for easy copy/paste.');
     }
 
@@ -2385,6 +2469,164 @@ with check (true);`;
             console.error('loadFromSupabase failed', e);
             logError(e, 'loadFromSupabase');
             alert('Could not load from Supabase. Check the table, planner key, URL, anon key, and RLS policy.');
+        }
+    }
+
+    function downloadJsonBlob(payload, fileName) {
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 500);
+    }
+
+    function getBackupFileName(prefix = 'planner-backup', extension = 'json') {
+        const now = new Date();
+        const local = new Date(now.getTime() - (now.getTimezoneOffset() * 60000)).toISOString().replace(/[:]/g, '-').replace(/\..+/, '');
+        return `${prefix}-${backendConfig.plannerKey || 'default-planner'}-${local}.${extension}`;
+    }
+
+    async function saveSupabaseVersionRecord(client, payload, source = 'manual', isAutoSave = false) {
+        try {
+            const versionPayload = JSON.parse(JSON.stringify(payload));
+            const { error } = await client
+                .from('planner_file_versions')
+                .insert({
+                    planner_key: backendConfig.plannerKey,
+                    payload: versionPayload,
+                    save_source: String(source || 'manual'),
+                    is_auto_save: !!isAutoSave
+                });
+            if (error) throw error;
+            return true;
+        } catch (e) {
+            console.warn('Supabase version history save skipped:', e);
+            logError(e, 'saveSupabaseVersionRecord', { silent: true });
+            return false;
+        }
+    }
+
+    async function backupSupabaseNow() {
+        try {
+            backendConfig.mode = 'supabase';
+            persistBackendConfig();
+            const client = await ensureSupabaseClient();
+            if (!client) return;
+
+            const { data, error } = await client
+                .from('planner_files')
+                .select('payload, updated_at')
+                .eq('planner_key', backendConfig.plannerKey)
+                .maybeSingle();
+
+            if (error) throw error;
+            if (!data || !data.payload) {
+                alert('No Supabase planner record was found for this planner key yet.');
+                return;
+            }
+
+            const wrapper = {
+                plannerKey: backendConfig.plannerKey,
+                exportedAt: new Date().toISOString(),
+                source: 'supabase',
+                updatedAt: data.updated_at || null,
+                payload: data.payload
+            };
+            downloadJsonBlob(wrapper, getBackupFileName('planner-backup'));
+            flashUiMessage('Supabase backup downloaded.');
+            logActivity('supabase_backup_downloaded', 'Downloaded Supabase planner backup', { plannerKey: backendConfig.plannerKey });
+            renderLogsPanel();
+        } catch (e) {
+            console.error('backupSupabaseNow failed', e);
+            logError(e, 'backupSupabaseNow');
+            flashUiMessage('Could not back up Supabase right now.', true);
+            alert('Could not back up Supabase. Check your connection and planner key.');
+        }
+    }
+
+    async function openSupabaseVersionHistory() {
+        try {
+            backendConfig.mode = 'supabase';
+            persistBackendConfig();
+            const client = await ensureSupabaseClient();
+            if (!client) return;
+
+            const { data, error } = await client
+                .from('planner_file_versions')
+                .select('id, created_at, save_source, is_auto_save, payload')
+                .eq('planner_key', backendConfig.plannerKey)
+                .order('created_at', { ascending: false })
+                .limit(15);
+
+            if (error) throw error;
+            if (!data || !data.length) {
+                alert('No version history was found yet. Save to Supabase first.');
+                return;
+            }
+
+            const lines = data.map((row, idx) => {
+                const stamp = new Date(row.created_at).toLocaleString();
+                const tag = row.is_auto_save ? 'auto' : 'manual';
+                return `${idx + 1}. ${stamp} • ${row.save_source || 'save'} • ${tag}`;
+            });
+
+            const answer = prompt(
+                `Version History for "${backendConfig.plannerKey}"\n\n` +
+                lines.join('\n') +
+                `\n\nEnter a number to restore that version.\nEnter D<number> to download one instead (example: D1).`
+            );
+
+            if (!answer) return;
+            const value = String(answer).trim().toUpperCase();
+            const downloadMatch = value.match(/^D\s*(\d+)$/);
+            const restoreMatch = value.match(/^(\d+)$/);
+
+            if (downloadMatch) {
+                const idx = Number(downloadMatch[1]) - 1;
+                const row = data[idx];
+                if (!row) {
+                    alert('That version number does not exist.');
+                    return;
+                }
+                const wrapper = {
+                    plannerKey: backendConfig.plannerKey,
+                    versionId: row.id,
+                    exportedAt: new Date().toISOString(),
+                    versionCreatedAt: row.created_at,
+                    source: row.save_source,
+                    payload: row.payload
+                };
+                downloadJsonBlob(wrapper, getBackupFileName(`planner-version-${idx + 1}`));
+                flashUiMessage('Version downloaded.');
+                return;
+            }
+
+            if (!restoreMatch) {
+                alert('Nothing changed.');
+                return;
+            }
+
+            const idx = Number(restoreMatch[1]) - 1;
+            const row = data[idx];
+            if (!row) {
+                alert('That version number does not exist.');
+                return;
+            }
+
+            if (!confirm(`Restore version ${idx + 1}? This will replace what is currently on screen.`)) return;
+
+            applyLoadedPayload(row.payload, `Supabase version ${idx + 1}`);
+            setUnsaved(true);
+            flashUiMessage('Version restored into the screen. Click Sync & Save to make it live.');
+            logActivity('supabase_version_restored_to_screen', `Loaded version ${idx + 1} into the planner`, { versionId: row.id, plannerKey: backendConfig.plannerKey });
+            renderLogsPanel();
+        } catch (e) {
+            console.error('openSupabaseVersionHistory failed', e);
+            logError(e, 'openSupabaseVersionHistory');
+            flashUiMessage('Could not load version history.', true);
+            alert('Could not load version history. Make sure the planner_file_versions table exists.');
         }
     }
 
@@ -3237,30 +3479,121 @@ with check (true);`;
 
     function startAutoSaveHeartbeat() {
         setInterval(() => {
-            if (!hasUnsavedChanges || !fileHandle || isSavingInProgress) return;
+            if (!hasUnsavedChanges || (!fileHandle && backendConfig.mode !== 'supabase') || isSavingInProgress) return;
             if (isTypingSensitiveElement(document.activeElement)) return;
             syncData({ silent: true, source: 'heartbeat', isAutoSave: true });
         }, 45000);
     }
 
+
+    function triggerSystemFilePicker(inputEl) {
+        return new Promise((resolve, reject) => {
+            let settled = false;
+            const finish = (fn, value) => {
+                if (settled) return;
+                settled = true;
+                setTimeout(() => {
+                    window.removeEventListener('focus', onFocusCheck, true);
+                    fn(value);
+                }, 0);
+            };
+            const onFocusCheck = () => {
+                setTimeout(() => {
+                    const hasFiles = inputEl && inputEl.files && inputEl.files.length;
+                    if (!hasFiles) finish(reject, new DOMException('The user aborted a request.', 'AbortError'));
+                }, 400);
+            };
+            window.addEventListener('focus', onFocusCheck, true);
+
+            try {
+                if (typeof inputEl.showPicker === 'function') {
+                    inputEl.showPicker();
+                } else {
+                    inputEl.click();
+                }
+            } catch (err) {
+                try {
+                    inputEl.click();
+                } catch (clickErr) {
+                    finish(reject, clickErr || err);
+                }
+            }
+
+            inputEl.addEventListener('change', () => finish(resolve, true), { once: true })
+        });
+    }
+
+    async function openJsonFileWithFallback() {
+        const fallbackInput = document.getElementById('jsonFileInput');
+
+        const loadSelectedFile = async file => {
+            if (!file) return false;
+            const raw = await file.text();
+            const parsed = raw.trim() ? JSON.parse(raw) : { projects: [] };
+            fileHandle = null;
+            window.lastOpenedJsonName = file.name || 'planner-data.json';
+            applyLoadedPayload(parsed, 'JSON file');
+            logActivity('file_opened', 'Project data file opened');
+            return true;
+        };
+
+        return await new Promise(async (resolve, reject) => {
+            const pickerInput = fallbackInput || document.createElement('input');
+            if (!fallbackInput) {
+                pickerInput.type = 'file';
+                pickerInput.accept = '.json,application/json,text/plain,*/*';
+                pickerInput.style.position = 'fixed';
+                pickerInput.style.left = '-9999px';
+                pickerInput.style.top = '0';
+                document.body.appendChild(pickerInput);
+            }
+
+            pickerInput.value = '';
+            pickerInput.onchange = async event => {
+                try {
+                    const file = event.target.files && event.target.files[0];
+                    if (!file) {
+                        reject(new DOMException('The user aborted a request.', 'AbortError'));
+                        return;
+                    }
+                    await loadSelectedFile(file);
+                    resolve(true);
+                } catch (err) {
+                    reject(err);
+                }
+            };
+            pickerInput.onerror = () => reject(new Error('The browser file picker could not open.'));
+
+            try {
+                await triggerSystemFilePicker(pickerInput);
+            } catch (err) {
+                reject(err);
+            }
+        });
+    }
+
     async function initSystem() {
         if (backendConfig.mode === 'supabase') {
-            await loadFromSupabase();
-            return;
+            const shouldSwitch = confirm('Your planner is currently connected to Supabase. Do you want to switch to a local JSON file instead? Click OK to choose a JSON file from your computer. Click Cancel to keep using Supabase.');
+            if (!shouldSwitch) {
+                flashUiMessage('Still using Supabase. No local JSON file was opened.');
+                return;
+            }
         }
 
         try {
-            [fileHandle] = await window.showOpenFilePicker();
-            const raw = await (await fileHandle.getFile()).text();
-            const parsed = raw.trim() ? JSON.parse(raw) : { projects: [] };
-            applyLoadedPayload(parsed, 'JSON file');
-            logActivity('file_opened', 'Project data file opened');
+            await openJsonFileWithFallback();
+            backendConfig.mode = 'json';
+            persistBackendConfig();
+            flashUiMessage('Local JSON file opened. The planner is now using the selected file.');
         } catch (e) {
             if (e && (e.name === 'AbortError' || /user aborted a request/i.test(String(e.message || '')))) {
-                flashUiMessage('Open File was cancelled. Your planner data was not changed.', true);
+                flashUiMessage('Open JSON File was cancelled. Your planner data was not changed.', true);
                 return;
             }
+            console.error('initSystem failed', e);
             logError(e, 'initSystem');
+            flashUiMessage('Could not open the JSON file. The planner now uses your normal computer file picker. Choose a JSON file from your hard drive or from a Google Drive folder that is synced to File Explorer.', true);
         }
     }
 
@@ -3290,25 +3623,27 @@ with check (true);`;
                     .from('planner_files')
                     .upsert({ planner_key: backendConfig.plannerKey, payload }, { onConflict: 'planner_key' });
                 if (error) throw error;
+                await saveSupabaseVersionRecord(client, payload, source, isAutoSave);
                 activityLog = payload.logs.activity;
             } else {
                 if (!fileHandle) {
+                    const fallbackName = window.lastOpenedJsonName || getBackupFileName('planner-data');
+                    downloadJsonBlob(payload, fallbackName.endsWith('.json') ? fallbackName : `${fallbackName}.json`);
+                    activityLog = payload.logs.activity;
                     if (!silent) {
-                        flashUiMessage('Please use Open File first so the planner knows where to save.', true);
-                        alert('Please open a file first!');
+                        flashUiMessage('Saved as a downloaded JSON file. Your browser did not grant direct write access to the original file.');
                     }
-                    return false;
-                }
+                } else {
+                    if (typeof fileHandle.requestPermission === 'function') {
+                        const permission = await fileHandle.requestPermission({ mode: 'readwrite' });
+                        if (permission !== 'granted') throw new Error('Write permission was not granted for the selected JSON file.');
+                    }
 
-                if (typeof fileHandle.requestPermission === 'function') {
-                    const permission = await fileHandle.requestPermission({ mode: 'readwrite' });
-                    if (permission !== 'granted') throw new Error('Write permission was not granted for the selected JSON file.');
+                    const writable = await fileHandle.createWritable();
+                    await writable.write(JSON.stringify(payload, null, 2));
+                    await writable.close();
+                    activityLog = payload.logs.activity;
                 }
-
-                const writable = await fileHandle.createWritable();
-                await writable.write(JSON.stringify(payload, null, 2));
-                await writable.close();
-                activityLog = payload.logs.activity;
             }
 
             localStorage.setItem('cne_ops_backup', JSON.stringify(siteData));
@@ -3320,7 +3655,7 @@ with check (true);`;
             setUnsaved(false);
             render();
             document.getElementById('lastSavedTime').innerText = new Date().toLocaleTimeString();
-            if (!silent) flashUiMessage(backendConfig.mode === 'supabase' ? 'Saved to Supabase successfully.' : 'Saved to JSON file successfully.');
+            if (!silent) flashUiMessage(backendConfig.mode === 'supabase' ? 'Saved to Supabase successfully. Version history captured.' : 'Saved to JSON file successfully.');
             return true;
         } catch (e) {
             console.error('syncData failed', e);
@@ -3328,7 +3663,7 @@ with check (true);`;
             if (!silent) {
                 const msg = backendConfig.mode === 'supabase'
                     ? 'Sync failed. Check your Supabase table, planner key, URL, anon key, and policy.'
-                    : 'Sync failed. Please click Open File again, then retry Sync & Save.';
+                    : 'Sync failed. Please try Open JSON File again. If your browser blocks direct file access, the planner can still download a fresh JSON copy for you.';
                 flashUiMessage(msg, true);
                 alert(msg);
             }
@@ -3443,7 +3778,45 @@ with check (true);`;
     }
 
     function normalizeSpreadsheetCell(value) {
-        return String(value ?? '').trim();
+        if (value === null || value === undefined) return '';
+        if (value instanceof Date && !isNaN(value.getTime())) {
+            const local = new Date(value.getTime() - (value.getTimezoneOffset() * 60000));
+            return local.toISOString().slice(0, 10);
+        }
+        return String(value).trim();
+    }
+
+    function normalizeSpreadsheetDateCell(value) {
+        if (value === null || value === undefined || value === '') return '';
+        if (value instanceof Date && !isNaN(value.getTime())) {
+            const local = new Date(value.getTime() - (value.getTimezoneOffset() * 60000));
+            return local.toISOString().slice(0, 10);
+        }
+
+        if (typeof value === 'number' && Number.isFinite(value)) {
+            const utcDays = Math.round(value - 25569);
+            const utcValue = utcDays * 86400;
+            const dateInfo = new Date(utcValue * 1000);
+            if (!isNaN(dateInfo.getTime())) {
+                return dateInfo.toISOString().slice(0, 10);
+            }
+        }
+
+        const raw = String(value).trim();
+        if (!raw) return '';
+        const isoMatch = raw.match(/^(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})$/);
+        if (isoMatch) {
+            const [, y, m, d] = isoMatch;
+            return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        }
+
+        const parsed = new Date(raw);
+        if (!isNaN(parsed.getTime())) {
+            const local = new Date(parsed.getTime() - (parsed.getTimezoneOffset() * 60000));
+            return local.toISOString().slice(0, 10);
+        }
+
+        return raw;
     }
 
     function parseBooleanCell(value) {
@@ -3471,8 +3844,8 @@ with check (true);`;
                 notes: normalizeSpreadsheetCell(row['Additional Notes'] || row.notes || ''),
                 assignedTo: normalizeSpreadsheetCell(row['Assigned To'] || row.assigned_to || ''),
                 status: normalizeSpreadsheetCell(row['Status'] || row.status || 'Pending') || 'Pending',
-                start: normalizeSpreadsheetCell(row['Start Date'] || row.start_date || ''),
-                end: normalizeSpreadsheetCell(row['End Date'] || row.end_date || ''),
+                start: normalizeSpreadsheetDateCell(row['Start Date'] || row.start_date || ''),
+                end: normalizeSpreadsheetDateCell(row['End Date'] || row.end_date || ''),
                 noDateRange: parseBooleanCell(row['No Date Range'] || row.no_date_range || ''),
                 file: normalizeSpreadsheetCell(row['File Path'] || row.file || ''),
                 priority: parseBooleanCell(row['Priority'] || row.priority || ''),
@@ -3498,14 +3871,14 @@ with check (true);`;
         const importedPhaseDates = { ...phaseDates };
         if (Object.keys(parsedMeta).length) {
             importedPhaseDates.moveInLabel = parsedMeta.moveInLabel || importedPhaseDates.moveInLabel;
-            importedPhaseDates.moveInStart = parsedMeta.moveInStart || importedPhaseDates.moveInStart;
-            importedPhaseDates.moveInEnd = parsedMeta.moveInEnd || importedPhaseDates.moveInEnd;
+            importedPhaseDates.moveInStart = normalizeSpreadsheetDateCell(parsedMeta.moveInStart) || importedPhaseDates.moveInStart;
+            importedPhaseDates.moveInEnd = normalizeSpreadsheetDateCell(parsedMeta.moveInEnd) || importedPhaseDates.moveInEnd;
             importedPhaseDates.eventLabel = parsedMeta.eventLabel || importedPhaseDates.eventLabel;
-            importedPhaseDates.eventStart = parsedMeta.eventStart || importedPhaseDates.eventStart;
-            importedPhaseDates.eventEnd = parsedMeta.eventEnd || importedPhaseDates.eventEnd;
+            importedPhaseDates.eventStart = normalizeSpreadsheetDateCell(parsedMeta.eventStart) || importedPhaseDates.eventStart;
+            importedPhaseDates.eventEnd = normalizeSpreadsheetDateCell(parsedMeta.eventEnd) || importedPhaseDates.eventEnd;
             importedPhaseDates.moveOutLabel = parsedMeta.moveOutLabel || importedPhaseDates.moveOutLabel;
-            importedPhaseDates.moveOutStart = parsedMeta.moveOutStart || importedPhaseDates.moveOutStart;
-            importedPhaseDates.moveOutEnd = parsedMeta.moveOutEnd || importedPhaseDates.moveOutEnd;
+            importedPhaseDates.moveOutStart = normalizeSpreadsheetDateCell(parsedMeta.moveOutStart) || importedPhaseDates.moveOutStart;
+            importedPhaseDates.moveOutEnd = normalizeSpreadsheetDateCell(parsedMeta.moveOutEnd) || importedPhaseDates.moveOutEnd;
             importedPhaseDates.enabled = parseBooleanCell(parsedMeta.phaseEnabled);
             if (parsedMeta.fileBasePath) appSettings.fileBasePath = parsedMeta.fileBasePath;
             if (parsedMeta.logoUrl) brandSettings.logoUrl = parsedMeta.logoUrl;
@@ -3530,11 +3903,11 @@ with check (true);`;
                 const file = e.target.files && e.target.files[0];
                 if (!file) return;
                 const buffer = await file.arrayBuffer();
-                const workbook = XLSX.read(buffer, { type: 'array' });
+                const workbook = XLSX.read(buffer, { type: 'array', cellDates: true });
                 const plannerSheetName = workbook.SheetNames.includes('Planner') ? 'Planner' : workbook.SheetNames[0];
                 const metaSheetName = workbook.SheetNames.includes('PlannerMeta') ? 'PlannerMeta' : null;
-                const rows = XLSX.utils.sheet_to_json(workbook.Sheets[plannerSheetName], { defval: '' });
-                const metaRows = metaSheetName ? XLSX.utils.sheet_to_json(workbook.Sheets[metaSheetName], { defval: '' }) : [];
+                const rows = XLSX.utils.sheet_to_json(workbook.Sheets[plannerSheetName], { defval: '', raw: false });
+                const metaRows = metaSheetName ? XLSX.utils.sheet_to_json(workbook.Sheets[metaSheetName], { defval: '', raw: false }) : [];
                 if (!rows.length) {
                     alert('The spreadsheet did not contain any planner rows.');
                     return;
@@ -3771,6 +4144,44 @@ with check (true);`;
     function toggleProject(id) {
         hiddenProjects.has(id) ? hiddenProjects.delete(id) : hiddenProjects.add(id);
         render();
+    }
+
+    function showAllProjects() {
+        hiddenProjects.clear();
+        render();
+    }
+
+    function hideAllProjects() {
+        hiddenProjects = new Set(siteData.map(proj => proj.id));
+        render();
+    }
+
+    function toggleAllProjectsFromCheckbox(checked) {
+        if (checked) hiddenProjects.clear();
+        else hiddenProjects = new Set(siteData.map(proj => proj.id));
+        render();
+    }
+
+    function updateProjectSelectAllControl(visibleCount, totalCount) {
+        const toggle = document.getElementById('projectSelectAllToggle');
+        if (!toggle) return;
+        if (totalCount <= 0) {
+            toggle.checked = false;
+            toggle.indeterminate = false;
+            return;
+        }
+        if (visibleCount === 0) {
+            toggle.checked = false;
+            toggle.indeterminate = false;
+            return;
+        }
+        if (visibleCount === totalCount) {
+            toggle.checked = true;
+            toggle.indeterminate = false;
+            return;
+        }
+        toggle.checked = false;
+        toggle.indeterminate = true;
     }
 
     function sortTable(pIdx, field) {
@@ -4258,9 +4669,26 @@ with check (true);`;
         return String(task?.assignedTo || '').toLowerCase().includes(assignedFilter);
     }
 
+    function normalizeSearchTerms(search) {
+        return String(search || '')
+            .toLowerCase()
+            .split(/\s+/)
+            .map(term => term.trim())
+            .filter(Boolean);
+    }
+
+    function rowMatchesSearch(searchTerms, values) {
+        if (!searchTerms.length) return true;
+        const haystack = values
+            .map(value => String(value || '').toLowerCase())
+            .join(' | ');
+        return searchTerms.every(term => haystack.includes(term));
+    }
+
     function getFilteredSubtasks(task, search, statusFilter, priorityFilter, quickReviewMode, assignedFilter = '') {
         return (task?.subs || []).filter(sub => {
-            const matchesSearch = !search || (sub.title || '').toLowerCase().includes(search) || (sub.id || '').toLowerCase().includes(search) || (sub.notes || '').toLowerCase().includes(search) || (sub.assignedTo || '').toLowerCase().includes(search);
+            const searchTerms = normalizeSearchTerms(search);
+            const matchesSearch = rowMatchesSearch(searchTerms, [sub.title, sub.id, sub.notes, sub.assignedTo, sub.status, sub.priority]);
             const matchesStatus = matchesStatusFilter(sub, statusFilter);
             const matchesPriority = matchesPriorityFilter(sub, priorityFilter);
             const matchesAssigned = matchesAssignedFilter(sub, assignedFilter);
@@ -4583,6 +5011,24 @@ with check (true);`;
         return counts;
     }
 
+    function taskMatchesMainFilters(task, search, statusFilter, priorityFilter, assignedFilter) {
+        const searchTerms = normalizeSearchTerms(search);
+        const matchesSearch = rowMatchesSearch(searchTerms, [task.title, task.id, task.notes, task.assignedTo, task.status, task.priority]);
+        const matchesStatus = matchesStatusFilter(task, statusFilter);
+        const matchesPriority = matchesPriorityFilter(task, priorityFilter);
+        const matchesAssigned = matchesAssignedFilter(task, assignedFilter);
+        return matchesSearch && matchesStatus && matchesPriority && matchesAssigned;
+    }
+
+    function getProjectVisibleTasks(proj, search, statusFilter, priorityFilter, quickReviewMode, assignedFilter) {
+        return (proj.tasks || []).filter(t => {
+            const filteredSubs = getFilteredSubtasks(t, search, statusFilter, priorityFilter, quickReviewMode, assignedFilter);
+            const matchesMain = taskMatchesMainFilters(t, search, statusFilter, priorityFilter, assignedFilter);
+            const matchesReview = quickReviewMode === 'all' ? true : matchesQuickReview(t);
+            return (matchesMain && matchesReview) || filteredSubs.length > 0;
+        });
+    }
+
     function getTaskRowClasses(task) {
         const classes = ['task-row'];
         if (task.priority) classes.push('priority-high');
@@ -4636,8 +5082,8 @@ with check (true);`;
         document.getElementById('legendEvent').closest('.legend-item').style.display = planningLegendDisplay;
         document.getElementById('legendMoveOut').closest('.legend-item').style.display = planningLegendDisplay;
 
-        const visibleProjects = siteData.filter(proj => !hiddenProjects.has(proj.id));
-        const quickCounts = getQuickReviewCounts(visibleProjects);
+        const manuallyVisibleProjects = siteData.filter(proj => !hiddenProjects.has(proj.id));
+        const quickCounts = getQuickReviewCounts(manuallyVisibleProjects);
         if (quickReviewBar) {
             quickReviewBar.innerHTML = `
                 <div class="quick-review-card ${quickReviewMode === 'overdue' ? 'active' : ''}">
@@ -4684,9 +5130,9 @@ with check (true);`;
         }
 
         const allVisibleTasks = [];
-        visibleProjects.forEach(proj => {
+        manuallyVisibleProjects.forEach(proj => {
             (proj.tasks || []).forEach(t => {
-                const matchesSearch = !search || (t.title || '').toLowerCase().includes(search) || (t.id || '').toLowerCase().includes(search) || (t.notes || '').toLowerCase().includes(search) || (t.assignedTo || '').toLowerCase().includes(search);
+                const matchesSearch = rowMatchesSearch(normalizeSearchTerms(search), [t.title, t.id, t.notes, t.assignedTo, t.status, t.priority]);
                 const matchesStatus = matchesStatusFilter(t, statusFilter);
                 const matchesPriority = priorityFilter === 'all' || (priorityFilter === 'priority' && !!t.priority) || (priorityFilter === 'normal' && !t.priority);
                 const matchesAssigned = matchesAssignedFilter(t, assignedFilter);
@@ -4697,9 +5143,9 @@ with check (true);`;
         });
 
         const printableEntries = [];
-        visibleProjects.forEach(proj => {
+        manuallyVisibleProjects.forEach(proj => {
             (proj.tasks || []).forEach(t => {
-                const matchesSearch = !search || (t.title || '').toLowerCase().includes(search) || (t.id || '').toLowerCase().includes(search) || (t.notes || '').toLowerCase().includes(search) || (t.assignedTo || '').toLowerCase().includes(search);
+                const matchesSearch = rowMatchesSearch(normalizeSearchTerms(search), [t.title, t.id, t.notes, t.assignedTo, t.status, t.priority]);
                 const matchesStatus = matchesStatusFilter(t, statusFilter);
                 const matchesPriority = priorityFilter === 'all' || (priorityFilter === 'priority' && !!t.priority) || (priorityFilter === 'normal' && !t.priority);
                 const matchesAssigned = matchesAssignedFilter(t, assignedFilter);
@@ -4723,8 +5169,11 @@ with check (true);`;
         document.getElementById('legendOverdueItem').style.display = usePrintUrgencyColors && selectedPrintStatuses.includes('overdue') ? 'flex' : 'none';
         document.getElementById('legendTodayItem').style.display = usePrintUrgencyColors && selectedPrintStatuses.includes('today') ? 'flex' : 'none';
 
+        const filteredProjects = manuallyVisibleProjects.filter(proj => getProjectVisibleTasks(proj, search, statusFilter, priorityFilter, quickReviewMode, assignedFilter).length > 0);
+        updateProjectSelectAllControl(manuallyVisibleProjects.length, siteData.length);
+
         const summaryCards = [
-            { label: 'Visible Projects', value: visibleProjects.length, note: `${siteData.length} total loaded` },
+            { label: 'Visible Projects', value: filteredProjects.length, note: `${siteData.length} total loaded` },
             { label: 'Visible Tasks', value: allVisibleTasks.length, note: 'Filtered dashboard count' },
             { label: 'Priority Tasks', value: allVisibleTasks.filter(t => !!t.priority).length, note: 'Flagged for attention' },
             { label: 'Follow-up', value: allVisibleTasks.filter(t => t.status === 'Follow-up').length, note: 'Needs follow-through' },
@@ -4743,23 +5192,19 @@ with check (true);`;
         `).join('');
 
         siteData.forEach((proj, pIdx) => {
+            const isHidden = hiddenProjects.has(proj.id);
+            const visibleTasks = getProjectVisibleTasks(proj, search, statusFilter, priorityFilter, quickReviewMode, assignedFilter);
+            const hasFilteredContent = visibleTasks.length > 0;
+
             const chip = document.createElement('button');
             chip.innerText = proj.name;
-            chip.className = `btn ${hiddenProjects.has(proj.id) ? 'btn-outline' : 'chip-active'}`;
+            chip.className = `btn ${isHidden ? 'btn-outline' : 'chip-active'}`;
+            chip.style.opacity = hasFilteredContent ? '1' : '0.55';
+            chip.title = hasFilteredContent ? 'Project has visible items in the current filters' : 'No visible items for the current filters';
             chip.onclick = () => toggleProject(proj.id);
             chips.appendChild(chip);
 
-            if (hiddenProjects.has(proj.id)) return;
-
-            const visibleTasks = proj.tasks.filter(t => {
-                const filteredSubs = getFilteredSubtasks(t, search, statusFilter, priorityFilter, quickReviewMode, assignedFilter);
-                const matchesSearch = !search || (t.title || '').toLowerCase().includes(search) || (t.id || '').toLowerCase().includes(search) || (t.notes || '').toLowerCase().includes(search) || (t.assignedTo || '').toLowerCase().includes(search);
-                const matchesStatus = matchesStatusFilter(t, statusFilter);
-                const matchesPriority = matchesPriorityFilter(t, priorityFilter);
-                const matchesAssigned = matchesAssignedFilter(t, assignedFilter);
-                const matchesReview = quickReviewMode === 'all' ? true : matchesQuickReview(t);
-                return (matchesSearch && matchesStatus && matchesPriority && matchesAssigned && matchesReview) || filteredSubs.length > 0;
-            });
+            if (isHidden || !hasFilteredContent) return;
 
             const printTasks = visibleTasks.filter(t => shouldPrintTask(t, selectedPrintStatuses));
 
@@ -4957,6 +5402,10 @@ with check (true);`;
             referenceSections += getPrintSummarySection(proj.name, printReferenceEntries);
         });
 
+        if (!filteredProjects.length) {
+            board.innerHTML = `<div class="project-card"><div style="padding:22px; text-align:center; color:#64748b; font-weight:700;">No projects match the current filters or quick review selection.</div></div>`;
+        }
+
         const showReferenceNotesPrint = !!document.getElementById('showReferenceNotesPrint')?.checked;
         if (showReferenceNotesPrint) {
             refOutput.style.display = 'block';
@@ -5009,11 +5458,29 @@ with check (true);`;
         });
     }
 
-    document.addEventListener('DOMContentLoaded', () => {
-        persistBackendConfig();
+    function initButtons() {
+        const jsonInput = document.getElementById('jsonFileInput');
+        if (jsonInput && !jsonInput.dataset.boundChange) {
+            jsonInput.addEventListener('change', () => {});
+            jsonInput.dataset.boundChange = 'true';
+        }
+
         const printBtn = document.getElementById('printReportBtn');
-        if (printBtn) {
+        if (printBtn && !printBtn.dataset.boundClick) {
             printBtn.addEventListener('click', prepareAndPrint);
+            printBtn.dataset.boundClick = 'true';
+        }
+
+        window.connectSupabase = openBackendSettings;
+        window.openJsonFile = initSystem;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        try {
+            persistBackendConfig();
+            initButtons();
+        } catch (err) {
+            console.error('Startup error:', err);
         }
     });
 
@@ -5027,6 +5494,7 @@ with check (true);`;
 
 </script>
 
+<input type="file" id="jsonFileInput" accept=".json,application/json,text/plain,*/*" style="display:none;">
 <button id="floatingSaveBtn" type="button" onclick="syncData()">💾 Save</button>
 </body>
 </html>
